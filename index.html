@@ -98,6 +98,9 @@
 .squads{display:grid;gap:16px}.squad{border:1px solid var(--line);padding:22px}.squad .teamtop>.badge{margin:0 0 0 auto;white-space:nowrap}.squad .teamtop h3{font-size:17px;margin-bottom:3px}.squad .gameicon{width:42px;height:42px;font-size:13px}.squad-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.squad .avatars{margin-bottom:12px}.review-applications{display:flex;justify-content:space-between;gap:10px;background:var(--surface-accent);color:var(--purple);padding:12px;border-radius:8px;width:100%;margin-top:12px;font-size:12px;text-align:left}.attention{display:grid;gap:6px;width:100%;text-align:left;background:var(--surface-accent);border-radius:9px;color:var(--purple);padding:14px;margin-top:14px}.attention span{font-size:12px}.session{padding-top:14px}.session+.session{border-top:1px solid var(--line);margin-top:14px}.session .link{display:block;padding-left:0;margin-top:6px}
 .toolbar .tabs { margin: 0; }
 .page-head h1:focus { outline: none; }
+.withdrawal-notice { margin-bottom: 16px; }
+.withdrawal-notice h3 { margin: 0 0 6px; }
+.withdrawal-notice p { margin: 0 0 12px; }
 .application-card { border: 1px solid var(--line); padding: 22px; }
 .application-card .teamtop { align-items: center; }
 .application-card .teamtop > .badge { margin: 0 0 0 auto; }
@@ -1120,7 +1123,7 @@ function persist(){try{localStorage.setItem(STORAGE,JSON.stringify(db));return t
 const periods=['Утро','День','Вечер','Ночь'];
 const anyGame='Любая игра';
 const defaultFilters=()=>({game:anyGame,role:[],rank:'Любой',language:[],period:[],date:''});
-const ui={searchType:'team',applicationFilter:'all',messageType:'all',lastChatId:null,filters:defaultFilters(),draftFilters:null,newDraft:null,recruitDraft:null,applicationDraft:{},call:null};
+const ui={searchType:'team',applicationFilter:'all',lastWithdrawnApplicationId:null,messageType:'all',lastChatId:null,filters:defaultFilters(),draftFilters:null,newDraft:null,recruitDraft:null,applicationDraft:{},call:null};
 const app=document.getElementById('app'),nav=document.getElementById('nav');
 const messageDrafts = new Map();
 const chatScroll = new Map();
@@ -1335,7 +1338,7 @@ function summaryCard(g){
       ${button('Посмотреть состав','go',{screen:'team',id:g.id,secondary:true})}
     </div>
     ${g.owner==='me'?`<button class="review-applications" data-action="go" data-screen="incoming" data-id="${g.id}"${pending?' data-pending':''}>
-      ${pending?'Ждут решения: '+pending:'Входящие заявки'} <span>Разобрать заявки ${svg('next')}</span>
+      ${pending?'Входящие заявки ('+pending+')':'Входящие заявки'} <span>Разобрать заявки ${svg('next')}</span>
     </button>`:''}
   </article>`;
 }
@@ -1413,7 +1416,7 @@ function applicationView(selected){
     expired:['clock','Лобби завершилось','Заявка осталась без решения.']
   };
   const [icon,heading,description]=states[status]||['messages','Моя заявка',''];
-  return title(status==='pending'?'Заявка отправлена':'Моя заявка','applications')+`<div class="center"><div class="symbol round">${svg(icon)}</div><h2>${heading}</h2><p>${description}</p><div class="card application-summary"><h3>${esc(g.name)}</h3><p class="muted">${metadata(g.game, a.role, shortDate(a.created))}</p>${a.text?`<p>${esc(a.text)}</p>`:''}${link('Посмотреть состав','team',g.id)}</div><div class="actions">${status==='accepted'?button('Открыть чат','open-group-chat',{id:g.id}):button('Мои заявки','go',{screen:'applications'})}${status==='pending'?button('Отозвать заявку','withdraw',{id:a.id,secondary:true}):button('Вернуться к поиску','go',{screen:'search',secondary:true})}</div></div>`;
+  return title(status==='pending'?'Заявка отправлена':'Моя заявка','applications')+`<div class="center"><div class="symbol round">${svg(icon)}</div><h2>${heading}</h2><p>${description}</p><div class="card application-summary"><h3>${esc(g.name)}</h3><p class="muted">${metadata(g.game, a.role, shortDate(a.created))}</p>${a.text?`<p>${esc(a.text)}</p>`:''}${link('Посмотреть состав','team',g.id)}</div><div class="actions">${status==='accepted'?button('Открыть чат','open-group-chat',{id:g.id}):status==='withdrawn'?button('Показать отозванные заявки','show-withdrawn'):button('Мои заявки','go',{screen:'applications'})}${status==='pending'?button('Отозвать заявку','withdraw',{id:a.id,secondary:true}):button('Вернуться к поиску','go',{screen:'search',secondary:true})}</div></div>`;
 }
 function groupsView(){
   const all=db.groups.filter(g=>g.members.includes('me'));
@@ -1437,9 +1440,10 @@ function groupsView(){
       <section class="dashboard-panel" aria-label="${labels.find(([value])=>value===tab)[1]}">
         ${tab==='applications'?applicationList(applications):`<div class="squads">${list.length?list.map(summaryCard).join(''):`<div class="empty-inline"><h3>Здесь пока пусто</h3><p>Найдите подходящий состав или создайте свой.</p>${link('Перейти к поиску','search')}</div>`}</div>`}
       </section><aside class="dashboard-aside">
-      <section class="card"><h2>Требует внимания</h2>${pending.length?`<p class="muted">Ждут решения: ${pending.length}</p>${[...new Set(pending.map(a=>a.group))].map(id=>`<button class="attention" data-action="go" data-screen="incoming" data-id="${esc(id)}"><strong>${esc(group(id).name)}</strong><span>Рассмотреть (${pending.filter(a=>a.group===id).length}) ${svg('next')}</span></button>`).join('')}`:'<p class="muted">Нет заявок, требующих решения.</p>'}</section>
+      <section class="card"><h2>Входящие заявки (${pending.length})</h2>${pending.length?`<p class="muted">Нужно ваше решение</p>${[...new Set(pending.map(a=>a.group))].map(id=>`<button class="attention" data-action="go" data-screen="incoming" data-id="${esc(id)}"><strong>${esc(group(id).name)}</strong><span>Рассмотреть (${pending.filter(a=>a.group===id).length}) ${svg('next')}</span></button>`).join('')}`:'<p class="muted">Нет входящих заявок, по которым нужен ваш ответ.</p>'}</section>
       ${tab==='team'&&lobbies.length?`<section class="card"><h2>Ваши лобби</h2>${lobbies.map(g=>`<div class="session"><strong>${esc(g.name)}</strong><p class="note">${esc(scheduleText(g))}</p><small>${metadata(g.game, `${g.members.length} из ${g.capacity} игроков`)}</small><button type="button" class="link" data-action="open-group-chat" data-id="${esc(g.id)}">Перейти в чат</button></div>`).join('')}</section>`:''}
-      ${tab!=='applications'?`<section class="card"><h2>Мои заявки</h2><p class="muted">${outgoing.length?'Ждут ответа: '+outgoing.length:'Нет заявок, ожидающих ответа.'}</p>${link('Посмотреть мои заявки','applications')}</section>`:''}
+      ${tab!=='applications'?`<section class="card"><h2>Мои заявки</h2><p class="muted">${outgoing.length?'Вы ждёте ответа капитана.':'Нет заявок, ожидающих ответа капитана.'}</p>${outgoing.map(({a,g})=>`<button class="attention" data-action="go" data-screen="application" data-id="${esc(a.id)}"><strong>${esc(g.name)}</strong><span>Посмотреть заявку ${svg('next')}</span></button>`).join('')}
+        ${link('Посмотреть мои заявки','applications')}</section>`:''}
     </aside></div>`;
 }
 
@@ -1458,13 +1462,21 @@ function setApplicationFilter(value){
 
 function applicationList(all){
   const entries=all.filter(({status})=>ui.applicationFilter==='all'||status===ui.applicationFilter);
-  return `<div class="list">${entries.length?entries.map(({a,g,status})=>`<article class="card application-card">
+  const justWithdrawn = ui.applicationFilter === 'pending'
+    ? all.find(({a,status}) => a.id === ui.lastWithdrawnApplicationId && status === 'withdrawn')
+    : null;
+  const notice = justWithdrawn ? `<section class="card withdrawal-notice" id="withdrawal-notice" tabindex="-1" aria-labelledby="withdrawal-heading">
+    <h3 id="withdrawal-heading">Заявка отозвана</h3>
+    <p class="muted">Заявка в «${esc(justWithdrawn.g.name)}» теперь в списке отозванных. В счётчике вкладки учитываются все отправленные заявки.</p>
+    ${button('Показать отозванные заявки','show-withdrawn',{secondary:true})}
+  </section>` : '';
+  return `${notice}<div class="list">${entries.length?entries.map(({a,g,status})=>`<article class="card application-card">
       <div class="teamtop"><span class="gameicon">${games[g.game].icon}</span><div><h3>${esc(g.name)}</h3><small>${metadata(g.game, g.type==='team'?'Команда':'Лобби')}</small></div>${badge(status)}</div>
       <dl class="meta"><div><dt>Ваша роль</dt><dd>${esc(a.role)}</dd></div><div><dt>Отправлена</dt><dd>${shortDate(a.created)}</dd></div></dl>
       ${a.text?`<h4>Ваше сообщение</h4><p class="application-message">${esc(a.text)}</p>`:''}
       <div class="squad-actions">${button('Посмотреть '+(g.type==='team'?'команду':'лобби'),'go',{screen:'team',id:g.id,secondary:true})}${status==='accepted'?button('Открыть чат','open-group-chat',{id:g.id}):button('Подробнее о заявке','go',{screen:'application',id:a.id,secondary:true})}</div>
       ${status==='pending'?`<div class="application-footer"><button class="link" data-action="dm" data-id="${g.owner}">Написать капитану</button><button class="link" data-action="withdraw" data-id="${a.id}">Отозвать заявку</button></div>`:''}
-    </article>`).join(''):`<div class="empty-inline"><h3>${all.length?'Таких заявок пока нет':'Вы ещё не отправляли заявки'}</h3><p>${all.length?'Выберите другой статус, чтобы увидеть остальные отклики.':'Выберите команду или лобби в поиске.'}</p>${button(all.length?'Показать все заявки':'Найти команду',all.length?'application-filter':'go',all.length?{value:'all',secondary:true}:{screen:'search'})}</div>`}</div>`;
+    </article>`).join(''):justWithdrawn?'':`<div class="empty-inline"><h3>${all.length?'Таких заявок пока нет':'Вы ещё не отправляли заявки'}</h3><p>${all.length?'Выберите другой статус, чтобы увидеть остальные отклики.':'Выберите команду или лобби в поиске.'}</p>${button(all.length?'Показать все заявки':'Найти команду',all.length?'application-filter':'go',all.length?{value:'all',secondary:true}:{screen:'search'})}</div>`}</div>`;
 }
 
 function createView(){return title('Создать команду или лобби','groups')+`<div class="center"><div class="symbol">${svg('star')}</div><h2>Нужен WithTeam Plus</h2><p>WithTeam Plus позволяет создавать постоянные команды и временные лобби.</p><div class="actions">${button('Подробнее о Plus','go',{screen:'subscription'})}${button('Вернуться к моим командам','go',{screen:'groups',secondary:true})}</div></div>`}
@@ -2366,6 +2378,12 @@ if(action==='go'&&screen==='messages'&&b.classList.contains('nav-item')&&window.
   }
 }
 if(action==='application-filter')return setApplicationFilter(value);
+if(action==='show-withdrawn'){
+  if(route.screen==='applications')return setApplicationFilter('withdrawn');
+  ui.applicationFilter='withdrawn';
+  go('applications');
+  return;
+}
 if(action==='back'){if(history.state?.withteam)history.back();else go(screen,id);return}if(action==='seats'){let input=document.getElementById('capacity');input.value=Math.min(Number(input.max),Math.max(Number(input.min),Math.trunc(Number(input.value))+Number(b.dataset.delta)));input.dispatchEvent(new Event('input',{bubbles:true}));return}if(action==='go'){if(b.matches('.nav-item,.brand,.conversation-row')&&screen===route.screen&&(id||'')===route.id)return;if(screen==='games')ui.profileGame=null;if(route.screen==='new'){let f=document.getElementById('new-form');if(f)captureNew(f)}
   if(screen==='player'){
     ui.playerGame=group(route.id)?.game;
@@ -2420,12 +2438,15 @@ if(action==='create-group')go(db.plus?'new':'create');
 if(action==='activate-plus'){db.plus=true;persist();go('new');toast('WithTeam Plus подключён.')}
 if(action==='withdraw'){
   const application=db.applications.find(a=>a.id===id&&a.player==='me');
-  if(application?.status==='pending'){
+  const targetGroup=application && group(application.group);
+  if(targetGroup && outboundStatus(application,targetGroup)==='pending'){
     application.status='withdrawn';
+    ui.lastWithdrawnApplicationId=application.id;
     persist();
-    render();
-    document.getElementById('application-status')?.focus({preventScroll:true});
-    toast('Заявка отозвана');
+    render({resultsChanged:true});
+    const notice=document.getElementById('withdrawal-notice');
+    (notice || document.getElementById('application-status') || app.querySelector('h2'))?.focus({preventScroll:true});
+    if(!notice)toast('Заявка отозвана');
   }
   return;
 }
