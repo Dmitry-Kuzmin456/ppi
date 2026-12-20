@@ -1467,7 +1467,7 @@ function applicationList(all){
     : null;
   const notice = justWithdrawn ? `<section class="card withdrawal-notice" id="withdrawal-notice" tabindex="-1" aria-labelledby="withdrawal-heading">
     <h3 id="withdrawal-heading">Заявка отозвана</h3>
-    <p class="muted">Заявка в «${esc(justWithdrawn.g.name)}» теперь в списке отозванных. В счётчике вкладки учитываются все отправленные заявки.</p>
+    <p class="muted">Заявка в «${esc(justWithdrawn.g.name)}» теперь в списке отозванных.</p>
     ${button('Показать отозванные заявки','show-withdrawn',{secondary:true})}
   </section>` : '';
   return `${notice}<div class="list">${entries.length?entries.map(({a,g,status})=>`<article class="card application-card">
